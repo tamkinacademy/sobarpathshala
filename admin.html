@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>সবার পাঠশালা – অ্যাডমিন</title>
+<style>
+:root{--g:#0b5d3b;--g2:#0e7a4d;--gold:#e0a526;--bg:#faf7ee;--line:#e4dccb;--ink:#1c2a24;--mut:#6b756f;--red:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hind Siliguri","Noto Sans Bengali",system-ui,sans-serif}
+[hidden]{display:none!important}
+header{background:var(--g);color:#fff;border-bottom:4px solid var(--gold);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+header b{font-size:18px}
+nav{display:flex;gap:6px;padding:12px 16px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:#fff}
+nav button{border:1px solid var(--line);background:#fff;padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer}
+nav button.on{background:var(--g);color:#fff;border-color:var(--g)}
+main{max-width:860px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+h2{margin:0 0 12px;font-size:19px;color:var(--g)}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid #cfc7b4;border-radius:8px;font:inherit;background:#fff}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+.btn{background:var(--g);color:#fff;border:0;padding:10px 18px;border-radius:8px;font:inherit;cursor:pointer;margin-top:14px}
+.btn.alt{background:#fff;color:var(--g);border:1px solid var(--g)}
+.btn.red{background:var(--red)}
+.btn.sm{padding:5px 11px;margin:0;font-size:14px}
+.item{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.chk{display:inline-flex;gap:5px;align-items:center;margin:4px 12px 4px 0;color:var(--ink);font-size:15px}
+.chk input{width:auto}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:#eef5f0;color:var(--g);margin-right:4px}
+.tag.paid{background:#fbf0d3;color:#8a5f00}
+.mut{color:var(--mut);font-size:14px}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;z-index:9}
+#login{max-width:360px;margin:12vh auto;padding:0 16px}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="card">
+    <h2>অ্যাডমিন লগইন</h2>
+    <label>ইমেইল</label><input id="em" type="email" autocomplete="username">
+    <label>পাসওয়ার্ড</label><input id="pw" type="password" autocomplete="current-password">
+    <button class="btn" id="loginBtn">লগইন করুন</button>
+    <p class="mut" id="loginErr"></p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header><b>সবার পাঠশালা – অ্যাডমিন</b><button class="btn alt sm" id="out">লগআউট</button></header>
+  <nav>
+    <button data-tab="add" class="on">কনটেন্ট যোগ</button>
+    <button data-tab="list">কনটেন্ট তালিকা</button>
+    <button data-tab="req">পেইড অনুরোধ <span id="reqCount"></span></button>
+    <button data-tab="course">কোর্স</button>
+    <button data-tab="ads">বিজ্ঞাপন</button>
+    <button data-tab="set">সাইট সেটিংস</button>
+  </nav>
+  <main>
+    <section id="tab-add" class="card">
+      <h2 id="formTitle">নতুন কনটেন্ট যোগ করুন</h2>
+      <form id="f">
+        <label>শিরোনাম</label><input id="title" required>
+        <div class="row">
+          <div><label>ক্লাস</label><select id="classNo"><option>৫</option><option>৬</option><option>৭</option><option>৮</option></select></div>
+          <div><label>বিষয়</label><select id="subject"></select></div>
+        </div>
+        <div class="row">
+          <div><label>ধরন</label><select id="ctype"><option value="note">নোট</option><option value="video">ভিডিও</option></select></div>
+          <div><label>ফরম্যাট</label><select id="format"><option value="creative">সৃজনশীল</option><option value="short">সংক্ষিপ্ত প্রশ্ন</option><option value="mcq">এমসিকিউ</option><option value="none">প্রযোজ্য নয়</option></select></div>
+        </div>
+        <div class="row">
+          <div><label>উদ্দেশ্য</label><select id="purpose"><option value="general">সাধারণ</option><option value="important">গুরুত্বপূর্ণ (পরীক্ষা)</option><option value="scholarship">বৃত্তি পরীক্ষা</option></select></div>
+          <div><label>অ্যাক্সেস</label><select id="access"><option value="free">ফ্রি</option><option value="paid">পেইড</option></select></div>
+        </div>
+        <div id="priceBox" hidden><label>দাম (টাকা)</label><input id="price" type="number" min="0"></div>
+        <label>ফাইল বা ভিডিওর লিংক (Drive, YouTube ইত্যাদি)</label><input id="url" type="url" required>
+        <label>সংক্ষিপ্ত বিবরণ</label><textarea id="desc" rows="3"></textarea>
+        <button class="btn" type="submit" id="saveBtn">সংরক্ষণ করুন</button>
+        <button class="btn alt" type="button" id="cancelEdit" hidden>এডিট বাতিল</button>
+      </form>
+    </section>
+
+    <section id="tab-list" class="card" hidden>
+      <h2>কনটেন্ট তালিকা</h2>
+      <div id="list"><p class="mut">লোড হচ্ছে…</p></div>
+    </section>
+
+    <section id="tab-req" class="card" hidden>
+      <h2>পেইড অনুরোধ</h2>
+      <div id="reqs"><p class="mut">লোড হচ্ছে…</p></div>
+    </section>
+    <section id="tab-course" hidden>
+      <div class="card">
+        <h2 id="cTitle">নতুন কোর্স যোগ করুন</h2>
+        <form id="cf">
+          <label>কোর্সের নাম (যেমন: বাংলা, ৩ বিষয় প্যাকেজ, সব বিষয়)</label><input id="c_name" required>
+          <div class="row">
+            <div><label>ক্লাস</label><select id="c_class"><option>৫</option><option>৬</option><option>৭</option><option>৮</option></select></div>
+            <div><label>দাম (টাকা)</label><input id="c_price" type="number" min="0" required></div>
+          </div>
+          <label>কোন কোন বিষয় থাকবে</label>
+          <div><label class="chk"><input type="checkbox" id="c_all"> <b>সব বিষয়</b></label></div>
+          <div id="c_subs"></div>
+          <label>বিবরণ</label><textarea id="c_desc" rows="2"></textarea>
+          <label>রুটিন (লেখা আকারে)</label><textarea id="c_routine" rows="4" placeholder="শনি: বাংলা, রাত ৮টা&#10;সোম: গণিত, রাত ৮টা"></textarea>
+          <label>রুটিনের ছবির লিংক (থাকলে)</label><input id="c_routineImg" type="url">
+          <label>কভার ছবির লিংক (থাকলে)</label><input id="c_cover" type="url">
+          <label>কোর্সের গোপন লিংক (গ্রুপ, প্লেলিস্ট, ড্রাইভ বা লাইভ ক্লাসের লিংক): টাকা অনুমোদনের পর শুধু ভর্তি হওয়া ইউজার দেখবে</label>
+          <input id="c_url" type="url" required>
+          <button class="btn" type="submit">সংরক্ষণ করুন</button>
+          <button class="btn alt" type="button" id="cCancel" hidden>এডিট বাতিল</button>
+        </form>
+      </div>
+      <div class="card"><h2>কোর্সের তালিকা</h2><div id="cList"><p class="mut">লোড হচ্ছে…</p></div></div>
+    </section>
+
+    <section id="tab-ads" class="card" hidden>
+      <h2>বিজ্ঞাপন</h2>
+      <p class="mut">নিজের ব্যানার ছবি বা Adsterra-র কোড বসান। ছোটদের সাইটে পপআন্ডার ও সোশ্যাল বার না রেখে শুধু ব্যানার রাখা ভালো। বিজ্ঞাপন শুধু ফ্রি পাবলিক পেজে দেখায়।</p>
+      <div id="adForms"></div>
+    </section>
+
+    <section id="tab-set" class="card" hidden>
+      <h2>সাইট সেটিংস</h2>
+      <label>সাইটের নাম</label><input id="s_siteName">
+      <label>নোটিশ বার (ফাঁকা রাখলে দেখাবে না)</label><input id="s_notice">
+      <div class="row">
+        <div><label>বিকাশ নম্বর</label><input id="s_bkash"></div>
+        <div><label>নগদ নম্বর</label><input id="s_nagad"></div>
+      </div>
+      <label>হোয়াটসঅ্যাপ নম্বর বা লিংক</label><input id="s_whatsapp">
+      <label>ফেসবুক পেজের লিংক</label><input id="s_facebook" type="url">
+      <label>ইউটিউব চ্যানেলের লিংক</label><input id="s_youtube" type="url">
+      <button class="btn" id="saveSet">সংরক্ষণ করুন</button>
+    </section>
+  </main>
+</div>
+<div id="msg" hidden></div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,deleteDoc,query,where,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ====== এখানে নিজের Firebase কনফিগ বসান ======
+const firebaseConfig = {
+  apiKey: "AIzaSyAXEM0bVIGQ9PGWBRX1dCupCVjcEpQXwNg",
+  authDomain: "sobarpathshala-b080a.firebaseapp.com",
+  projectId: "sobarpathshala-b080a",
+  storageBucket: "sobarpathshala-b080a.firebasestorage.app",
+  messagingSenderId: "133222846688",
+  appId: "1:133222846688:web:d98f954be222967e4f0085"
+};
+// ==============================================
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const L = {note:"নোট",video:"ভিডিও",course:"কোর্স",creative:"সৃজনশীল",short:"সংক্ষিপ্ত",mcq:"এমসিকিউ",none:"",general:"সাধারণ",important:"গুরুত্বপূর্ণ",scholarship:"বৃত্তি"};
+const SUBJECTS = ["বাংলা","ইংরেজি","গণিত","বিজ্ঞান","বাংলাদেশ ও বিশ্বপরিচয়","ধর্ম ও নৈতিক শিক্ষা","আইসিটি","অন্যান্য"];
+$("subject").innerHTML = SUBJECTS.map(s => `<option>${s}</option>`).join("");
+
+let editId = null, items = {}, reqs = {};
+function toast(t){const m=$("msg");m.textContent=t;m.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>m.hidden=true,2600)}
+
+// ---------- লগইন ----------
+$("loginBtn").onclick = async () => {
+  $("loginErr").textContent = "";
+  try { await signInWithEmailAndPassword(auth, $("em").value.trim(), $("pw").value); }
+  catch(e){ $("loginErr").textContent = "ইমেইল বা পাসওয়ার্ড ভুল।"; }
+};
+$("out").onclick = () => signOut(auth);
+onAuthStateChanged(auth, async u => {
+  if(!u){ $("login").hidden=false; $("app").hidden=true; return; }
+  const a = await getDoc(doc(db,"admins",u.uid)).catch(()=>null);
+  if(!a || !a.exists()){
+    await signOut(auth);
+    $("loginErr").textContent = "এই অ্যাকাউন্ট অ্যাডমিন নয়।";
+    return;
+  }
+  $("login").hidden=true; $("app").hidden=false;
+  loadList(); loadReqs(); loadAds(); loadSettings(); loadCourses();
+});
+
+// ---------- ট্যাব ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x===b));
+  ["add","list","req","course","ads","set"].forEach(t => $("tab-"+t).hidden = (t !== b.dataset.tab));
+});
+function showTab(t){ document.querySelector(`nav button[data-tab="${t}"]`).click(); }
+
+// ---------- ফর্ম ----------
+$("access").onchange = () => $("priceBox").hidden = $("access").value !== "paid";
+function resetForm(){
+  editId = null; $("f").reset(); $("priceBox").hidden = true;
+  $("formTitle").textContent = "নতুন কনটেন্ট যোগ করুন"; $("cancelEdit").hidden = true;
+}
+$("cancelEdit").onclick = resetForm;
+
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const v = id => $(id).value.trim();
+  const paid = v("access") === "paid";
+  const data = {
+    title:v("title"), classNo:v("classNo"), subject:v("subject"), type:v("ctype"),
+    format:v("format"), purpose:v("purpose"), access:v("access"),
+    price: paid ? Number(v("price")||0) : 0, desc:v("desc"),
+    fileUrl: paid ? "" : v("url"),           // পেইড হলে লিংক পাবলিক ডকুমেন্টে যায় না
+    updatedAt: serverTimestamp()
+  };
+  try {
+    let id = editId;
+    if(id){ await setDoc(doc(db,"contents",id), data, {merge:true}); }
+    else { id = (await addDoc(collection(db,"contents"), {...data, createdAt:serverTimestamp()})).id; }
+    if(paid) await setDoc(doc(db,"paid_files",id), {url:v("url")});
+    else await deleteDoc(doc(db,"paid_files",id));
+    toast("সংরক্ষণ হয়েছে"); resetForm(); loadList();
+  } catch(err){ toast("সংরক্ষণ হয়নি: " + err.code); }
+};
+
+// ---------- তালিকা ----------
+async function loadList(){
+  const snap = await getDocs(query(collection(db,"contents"), orderBy("createdAt","desc")));
+  items = {}; snap.forEach(d => items[d.id] = d.data());
+  const ids = Object.keys(items);
+  $("list").innerHTML = ids.length ? ids.map(id => {
+    const c = items[id];
+    return `<div class="item"><div>
+      <div>${esc(c.title)}</div>
+      <div class="mut"><span class="tag ${c.access==="paid"?"paid":""}">${c.access==="paid"?"পেইড ৳"+esc(c.price):"ফ্রি"}</span>
+      <span class="tag">ক্লাস ${esc(c.classNo)}</span><span class="tag">${esc(c.subject)}</span>
+      <span class="tag">${L[c.type]||""}</span>${c.format!=="none"?`<span class="tag">${L[c.format]||""}</span>`:""}
+      <span class="tag">${L[c.purpose]||""}</span></div></div>
+      <div><button class="btn alt sm" data-edit="${id}">এডিট</button> <button class="btn red sm" data-del="${id}">ডিলিট</button></div></div>`;
+  }).join("") : `<p class="mut">এখনো কোনো কনটেন্ট নেই। "কনটেন্ট যোগ" থেকে প্রথমটা যোগ করুন।</p>`;
+}
+$("list").onclick = async e => {
+  const ed = e.target.dataset.edit, del = e.target.dataset.del;
+  if(ed){
+    const c = items[ed]; editId = ed;
+    ["title","classNo","subject","price","desc"].forEach(k => $(k).value = c[k] ?? "");
+    $("ctype").value = c.type; $("format").value = c.format; $("purpose").value = c.purpose; $("access").value = c.access;
+    $("priceBox").hidden = c.access !== "paid";
+    let url = c.fileUrl || "";
+    if(c.access === "paid"){ const p = await getDoc(doc(db,"paid_files",ed)); url = p.exists() ? p.data().url : ""; }
+    $("url").value = url;
+    $("formTitle").textContent = "কনটেন্ট এডিট করুন"; $("cancelEdit").hidden = false; showTab("add");
+  }
+  if(del && confirm("এই কনটেন্ট মুছে ফেলবেন?")){
+    await deleteDoc(doc(db,"contents",del)); await deleteDoc(doc(db,"paid_files",del));
+    toast("মুছে ফেলা হয়েছে"); loadList();
+  }
+};
+
+// ---------- পেইড অনুরোধ ----------
+async function loadReqs(){
+  const snap = await getDocs(query(collection(db,"payment_requests"), where("status","==","pending")));
+  reqs = {}; snap.forEach(d => reqs[d.id] = d.data());
+  const ids = Object.keys(reqs);
+  $("reqCount").textContent = ids.length ? `(${ids.length})` : "";
+  $("reqs").innerHTML = ids.length ? ids.map(id => {
+    const r = reqs[id];
+    return `<div class="item"><div>
+      <div>${esc(r.contentTitle)}</div>
+      <div class="mut">${esc(r.name)} · ${esc(r.phone)} · ${esc(r.method)} · Trx: <b>${esc(r.trxId)}</b></div></div>
+      <div><button class="btn sm" data-ok="${id}">অনুমোদন</button> <button class="btn red sm" data-no="${id}">বাতিল</button></div></div>`;
+  }).join("") : `<p class="mut">কোনো নতুন অনুরোধ নেই।</p>`;
+}
+$("reqs").onclick = async e => {
+  const ok = e.target.dataset.ok, no = e.target.dataset.no;
+  try{
+    if(ok){
+      const r = reqs[ok];
+      await setDoc(doc(db,"purchases",`${r.uid}_${r.contentId}`), {uid:r.uid, contentId:r.contentId, approvedAt:serverTimestamp()});
+      await updateDoc(doc(db,"payment_requests",ok), {status:"approved"});
+      toast("অনুমোদন হয়েছে");
+    }
+    if(no){ await updateDoc(doc(db,"payment_requests",no), {status:"rejected"}); toast("বাতিল করা হয়েছে"); }
+    if(ok||no) loadReqs();
+  }catch(err){ toast("ব্যর্থ: " + err.code); }
+};
+
+// ---------- কোর্স ----------
+let cEdit = null, courses = {};
+$("c_subs").innerHTML = SUBJECTS.map(s => `<label class="chk"><input type="checkbox" value="${s}"> ${s}</label>`).join("");
+const cChecks = () => [...$("c_subs").querySelectorAll("input")];
+$("c_all").onchange = () => cChecks().forEach(i => { i.disabled = $("c_all").checked; if($("c_all").checked) i.checked = false; });
+function cReset(){ cEdit = null; $("cf").reset(); cChecks().forEach(i => i.disabled = false); $("cTitle").textContent = "নতুন কোর্স যোগ করুন"; $("cCancel").hidden = true; }
+$("cCancel").onclick = cReset;
+$("cf").onsubmit = async e => {
+  e.preventDefault();
+  const v = id => $(id).value.trim();
+  const all = $("c_all").checked, subs = cChecks().filter(i => i.checked).map(i => i.value);
+  if(!all && !subs.length){ toast("কমপক্ষে একটা বিষয় বা 'সব বিষয়' বেছে নিন"); return; }
+  const data = {name:v("c_name"), classNo:v("c_class"), allSubjects:all, subjects:all?[]:subs, price:Number(v("c_price")||0),
+    desc:v("c_desc"), routine:v("c_routine"), routineImg:v("c_routineImg"), coverImg:v("c_cover"), updatedAt:serverTimestamp()};
+  try{
+    let id = cEdit;
+    if(id) await setDoc(doc(db,"courses",id), data, {merge:true});
+    else id = (await addDoc(collection(db,"courses"), {...data, createdAt:serverTimestamp()})).id;
+    await setDoc(doc(db,"paid_files",id), {url:v("c_url")});
+    toast("কোর্স সংরক্ষণ হয়েছে"); cReset(); loadCourses();
+  }catch(err){ toast("ব্যর্থ: " + err.code); }
+};
+async function loadCourses(){
+  const snap = await getDocs(query(collection(db,"courses"), orderBy("createdAt","desc")));
+  courses = {}; snap.forEach(d => courses[d.id] = d.data());
+  const ids = Object.keys(courses);
+  $("cList").innerHTML = ids.length ? ids.map(id => { const c = courses[id]; return `<div class="item"><div>
+    <div>${esc(c.name)}</div><div class="mut"><span class="tag paid">৳${esc(c.price)}</span><span class="tag">ক্লাস ${esc(c.classNo)}</span><span class="tag">${c.allSubjects ? "সব বিষয়" : esc((c.subjects||[]).join(", "))}</span></div></div>
+    <div><button class="btn alt sm" data-cedit="${id}">এডিট</button> <button class="btn red sm" data-cdel="${id}">ডিলিট</button></div></div>`; }).join("")
+    : `<p class="mut">এখনো কোনো কোর্স নেই। উপরের ফর্ম থেকে প্রথমটা যোগ করুন।</p>`;
+}
+$("cList").onclick = async e => {
+  const ed = e.target.dataset.cedit, del = e.target.dataset.cdel;
+  if(ed){
+    const c = courses[ed]; cEdit = ed;
+    $("c_name").value = c.name; $("c_class").value = c.classNo; $("c_price").value = c.price; $("c_desc").value = c.desc || "";
+    $("c_routine").value = c.routine || ""; $("c_routineImg").value = c.routineImg || ""; $("c_cover").value = c.coverImg || "";
+    $("c_all").checked = !!c.allSubjects;
+    cChecks().forEach(i => { i.disabled = !!c.allSubjects; i.checked = (c.subjects||[]).includes(i.value); });
+    const p = await getDoc(doc(db,"paid_files",ed)); $("c_url").value = p.exists() ? p.data().url : "";
+    $("cTitle").textContent = "কোর্স এডিট করুন"; $("cCancel").hidden = false;
+  }
+  if(del && confirm("এই কোর্স মুছে ফেলবেন?")){
+    await deleteDoc(doc(db,"courses",del)); await deleteDoc(doc(db,"paid_files",del)); toast("মুছে ফেলা হয়েছে"); loadCourses();
+  }
+};
+
+// ---------- বিজ্ঞাপন ----------
+const SLOTS = [["top","উপরের ব্যানার (হেডারের নিচে)"],["mid","মাঝের ব্যানার (কনটেন্টের নিচে)"],["bottom","নিচের ব্যানার (ফুটারের আগে)"]];
+async function loadAds(){
+  const cur = {};
+  (await getDocs(collection(db,"ads"))).forEach(d => cur[d.id] = d.data());
+  $("adForms").innerHTML = SLOTS.map(([k,n]) => { const a = cur[k] || {}; return `
+    <div class="item" style="display:block">
+      <b>${n}</b>
+      <label><input type="checkbox" id="ad_${k}_on" style="width:auto" ${a.on?"checked":""}> চালু</label>
+      <label>ব্যানার ছবির লিংক</label><input id="ad_${k}_img" value="${esc(a.img||"")}">
+      <label>ব্যানারে ক্লিক করলে যে লিংকে যাবে</label><input id="ad_${k}_link" value="${esc(a.link||"")}">
+      <label>বিজ্ঞাপনের কোড (Adsterra ইত্যাদি)</label><textarea id="ad_${k}_code" rows="3">${esc(a.code||"")}</textarea>
+      <button class="btn sm" data-ad="${k}" style="margin-top:10px">সংরক্ষণ</button>
+    </div>`; }).join("");
+}
+$("adForms").onclick = async e => {
+  const k = e.target.dataset.ad; if(!k) return;
+  try{
+    await setDoc(doc(db,"ads",k), {
+      on: $(`ad_${k}_on`).checked, img: $(`ad_${k}_img`).value.trim(),
+      link: $(`ad_${k}_link`).value.trim(), code: $(`ad_${k}_code`).value.trim()
+    });
+    toast("বিজ্ঞাপন সংরক্ষণ হয়েছে");
+  }catch(err){ toast("ব্যর্থ: " + err.code); }
+};
+
+// ---------- সাইট সেটিংস ----------
+const SET = ["siteName","notice","bkash","nagad","whatsapp","facebook","youtube"];
+async function loadSettings(){
+  const s = await getDoc(doc(db,"settings","site"));
+  const d = s.exists() ? s.data() : {};
+  SET.forEach(k => $("s_"+k).value = d[k] || "");
+}
+$("saveSet").onclick = async () => {
+  const d = {}; SET.forEach(k => d[k] = $("s_"+k).value.trim());
+  try{ await setDoc(doc(db,"settings","site"), d, {merge:true}); toast("সেটিংস সংরক্ষণ হয়েছে"); }
+  catch(err){ toast("ব্যর্থ: " + err.code); }
+};
+</script>
+</body>
+</html>
