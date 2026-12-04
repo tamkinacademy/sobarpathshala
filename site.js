@@ -163,7 +163,15 @@ function showAd(slot, a){
     const i = document.createElement("img"); i.src = safe(a.img); i.alt = "বিজ্ঞাপন";
     l.appendChild(i); box.appendChild(l);
   }
-  if(a.code) box.appendChild(document.createRange().createContextualFragment(a.code)); // স্ক্রিপ্টসহ চলে
+  if(a.code){
+    // বিজ্ঞাপনের কোড আলাদা সুরক্ষিত ফ্রেমে চলে, যাতে সাইটের পেজ বা ইউজারের লগইনে হাত দিতে না পারে
+    const f = document.createElement("iframe");
+    f.setAttribute("sandbox","allow-scripts allow-popups allow-popups-to-escape-sandbox");
+    f.setAttribute("scrolling","no");
+    f.style.cssText = "width:100%;border:0;display:block;height:" + (Number(a.height) || 260) + "px";
+    f.srcdoc = '<!DOCTYPE html><html><body style="margin:0;text-align:center">' + a.code + '</body></html>';
+    box.appendChild(f);
+  }
 }
 
 // ---------- সাইট সেটিংস ----------

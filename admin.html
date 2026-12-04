@@ -345,6 +345,7 @@ async function loadAds(){
       <label>ব্যানার ছবির লিংক</label><input id="ad_${k}_img" value="${esc(a.img||"")}">
       <label>ব্যানারে ক্লিক করলে যে লিংকে যাবে</label><input id="ad_${k}_link" value="${esc(a.link||"")}">
       <label>বিজ্ঞাপনের কোড (Adsterra ইত্যাদি)</label><textarea id="ad_${k}_code" rows="3">${esc(a.code||"")}</textarea>
+      <label>কোডের বিজ্ঞাপনের উচ্চতা (পিক্সেল): 320x50 হলে 60, 300x250 হলে 260</label><input id="ad_${k}_h" type="number" min="30" value="${esc(a.height||"")}">
       <button class="btn sm" data-ad="${k}" style="margin-top:10px">সংরক্ষণ</button>
     </div>`; }).join("");
 }
@@ -353,7 +354,7 @@ $("adForms").onclick = async e => {
   try{
     await setDoc(doc(db,"ads",k), {
       on: $(`ad_${k}_on`).checked, img: $(`ad_${k}_img`).value.trim(),
-      link: $(`ad_${k}_link`).value.trim(), code: $(`ad_${k}_code`).value.trim()
+      link: $(`ad_${k}_link`).value.trim(), code: $(`ad_${k}_code`).value.trim(), height: Number($(`ad_${k}_h`).value) || 0
     });
     toast("বিজ্ঞাপন সংরক্ষণ হয়েছে");
   }catch(err){ toast("ব্যর্থ: " + err.code); }
