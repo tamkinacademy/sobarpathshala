@@ -169,7 +169,9 @@ function showAd(slot, a){
     f.setAttribute("sandbox","allow-scripts allow-popups allow-popups-to-escape-sandbox");
     f.setAttribute("scrolling","no");
     f.style.cssText = "width:100%;border:0;display:block;height:" + (Number(a.height) || 260) + "px";
-    f.srcdoc = '<!DOCTYPE html><html><body style="margin:0;text-align:center">' + a.code + '</body></html>';
+    const test = /[?&]adtest=1/.test(location.search);   // পরীক্ষার মোড: সাইটের ঠিকানার শেষে ?adtest=1 দিলে ফ্রেম লাল ডটেড দাগে দেখা যায়
+    if(test) f.style.outline = "2px dashed red";
+    f.srcdoc = '<!DOCTYPE html><html><body style="margin:0;text-align:center">' + (test ? '<div style="font:12px sans-serif;color:#b00;text-align:left">[adtest] ' + slot + '</div>' : '') + a.code + '</body></html>';
     box.appendChild(f);
   }
 }
