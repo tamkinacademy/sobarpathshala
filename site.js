@@ -19,68 +19,115 @@ const db = getFirestore(fbApp);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safe = u => /^https?:\/\//i.test(u || "") ? u : "#";
-const L = {note:"নোট",video:"ভিডিও",course:"কোর্স",creative:"সৃজনশীল",short:"সংক্ষিপ্ত",mcq:"এমসিকিউ",none:"",general:"সাধারণ",important:"গুরুত্বপূর্ণ",scholarship:"বৃত্তি"};
 const SUBJECTS = ["বাংলা","ইংরেজি","গণিত","বিজ্ঞান","বাংলাদেশ ও বিশ্বপরিচয়","ধর্ম ও নৈতিক শিক্ষা","আইসিটি","অন্যান্য"];
-const F = {
-  classNo:["৫","৬","৭","৮"], subject:SUBJECTS,
-  type:[["note","নোট"],["video","ভিডিও"]],
-  format:[["creative","সৃজনশীল"],["short","সংক্ষিপ্ত প্রশ্ন"],["mcq","এমসিকিউ"]],
-  purpose:[["important","গুরুত্বপূর্ণ"],["scholarship","বৃত্তি পরীক্ষা"],["general","সাধারণ"]],
-  access:[["free","ফ্রি"],["paid","পেইড"]]
+const CLASSES = ["৫","৬","৭","৮"];
+const SECTIONS = [["courses","কোর্স"],["important","গুরুত্বপূর্ণ প্রশ্ন"],["scholarship","বৃত্তি"],["suggestion","সাজেশন"],["animation","অ্যানিমেশনে বুঝুন"],["qbank","প্রশ্ন ব্যাংক"],["notes","নোট ও টেকনিক"],["freelancing","ফ্রিল্যান্সিং"],["design","প্রশ্নপত্র ডিজাইন"]];
+const OPT = {
+  format:[["mcq","এমসিকিউ"],["creative","সৃজনশীল (CQ)"],["short","সংক্ষিপ্ত (SQ)"]],
+  exam:[["scholarship","বৃত্তি পরীক্ষা"],["annual","বার্ষিক পরীক্ষা"],["halfyearly","অর্ধবার্ষিক পরীক্ষা"]],
+  paper:[["1","১ম পত্র"],["2","২য় পত্র"]],
+  noteKind:[["note","নোট"],["technique","সহজ টেকনিক"]],
+  skill:[["graphic","গ্রাফিক ডিজাইন"],["web","ওয়েব ডিজাইন"],["app","অ্যাপ বানানো"],["marketing","ডিজিটাল মার্কেটিং"],["video","ভিডিও এডিটিং"],["earnsite","ওয়েবসাইট বানিয়ে আয়"]]
 };
-const FN = {classNo:"সব ক্লাস",subject:"সব বিষয়",type:"সব ধরন",format:"সব ফরম্যাট",purpose:"সব উদ্দেশ্য",access:"ফ্রি ও পেইড"};
-const keys = Object.keys(F);
+const NAMES = Object.fromEntries(Object.values(OPT).flat());
+const EXTRA = {courses:[], important:["format","exam"], scholarship:["format"], suggestion:["exam"], animation:["paper"], qbank:["format","paper"], notes:["noteKind"], freelancing:["skill"], design:[]};
+const FNAME = {format:"সব ধরন", exam:"সব পরীক্ষা", paper:"সব পত্র", noteKind:"নোট ও টেকনিক", skill:"সব দক্ষতা"};
+const HINT = {courses:"ক্লাস অনুযায়ী কোর্স", important:"বার্ষিক ও অর্ধবার্ষিক পরীক্ষার জন্য গুরুত্বপূর্ণ এমসিকিউ, সৃজনশীল ও সংক্ষিপ্ত প্রশ্ন", scholarship:"৫ম ও ৮ম শ্রেণির বৃত্তি পরীক্ষার প্রস্তুতি", suggestion:"বৃত্তি, বার্ষিক ও অর্ধবার্ষিক পরীক্ষার সাজেশন", animation:"অ্যানিমেশনের সাহায্যে বুঝুন, ক্লাস ও বিষয় ধরে", qbank:"ক্লাস ও বিষয় অনুযায়ী প্রশ্ন, প্রশ্ন লিখেও খুঁজতে পারবেন", notes:"সহজ নোট ও মজার টেকনিক, ফ্রি ও পেইড", freelancing:"ঘরে বসে আয়ের দক্ষতা শিখুন", design:"পরীক্ষার প্রশ্নপত্র ডিজাইন"};
+const secOf = c => c.section || (c.purpose === "scholarship" ? "scholarship" : c.purpose === "important" ? "important" : "notes");
 
 let all = [], courses = [], me = null, bought = new Set(), pending = new Set(), cfg = {}, buying = null;
+let sec = "courses";
 function toast(t){const m=$("toast");m.textContent=t;m.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>m.hidden=true,3000)}
 
-// ---------- ফিল্টার ----------
-$("filters").innerHTML = keys.map(k =>
-  `<select id="f_${k}"><option value="">${FN[k]}</option>` +
-  F[k].map(o => { const [v,l] = Array.isArray(o) ? o : [o,o]; return `<option value="${v}">${l}</option>`; }).join("") +
-  `</select>`).join("");
+// ---------- বিভাগ ও ফিল্টার ----------
+function buildNav(){
+  $("nav").innerHTML = SECTIONS.map(([k,n]) => `<button class="n ${k===sec?"on":""}" data-s="${k}">${n}</button>`).join("");
+  $("hint").textContent = HINT[sec] || "";
+}
+function buildFilters(){
+  const opt = (v,l) => `<option value="${v}">${l}</option>`;
+  let h = "";
+  if(sec !== "freelancing"){
+    h += `<select id="f_cls"><option value="">সব ক্লাস</option>${CLASSES.map(c => opt(c,"ক্লাস " + c)).join("")}</select>`;
+    h += `<select id="f_sub"><option value="">সব বিষয়</option>${SUBJECTS.map(s => opt(s,s)).join("")}</select>`;
+  }
+  EXTRA[sec].forEach(k => { h += `<select id="f_${k}"><option value="">${FNAME[k]}</option>${OPT[k].map(([v,l]) => opt(v,l)).join("")}</select>`; });
+  if(sec !== "courses" && sec !== "freelancing") h += `<select id="f_acc"><option value="">ফ্রি ও পেইড</option>${opt("free","ফ্রি")}${opt("paid","পেইড")}</select>`;
+  $("filters").innerHTML = h;
+}
+$("nav").onclick = e => {
+  const s = e.target.dataset.s; if(!s) return;
+  sec = s; try{ history.replaceState(null, "", "#" + s); }catch(_){}
+  buildNav(); buildFilters(); render();
+};
 $("filters").addEventListener("change", render);
 $("q").addEventListener("input", render);
 
-// ---------- কনটেন্ট কার্ড ----------
+// ---------- কার্ড ----------
+function contentCard(c){
+  const paid = c.access === "paid";
+  let act;
+  if(!paid) act = !c.fileUrl ? "" : gateSec() > 0 ? `<button class="b" data-gate="${c.id}">খুলুন</button>` : `<a class="b" href="${esc(safe(c.fileUrl))}" target="_blank" rel="noopener">খুলুন</a>`;
+  else if(bought.has(c.id)) act = `<button class="b" data-open="${c.id}">খুলুন</button>`;
+  else if(pending.has(c.id)) act = `<button class="b off" disabled>যাচাই চলছে</button>`;
+  else act = `<button class="b gold" data-buy="${c.id}">কিনুন ৳${esc(c.price)}</button>`;
+  const extra = EXTRA[sec].map(k => c[k] && c[k] !== "none" ? `<span class="tag">${esc(NAMES[c[k]] || c[k])}</span>` : "").join("");
+  return `<article class="card"><div class="tags"><span class="tag ${paid?"paid":""}">${paid?"পেইড":"ফ্রি"}</span><span class="tag">ক্লাস ${esc(c.classNo)}</span><span class="tag">${esc(c.subject)}</span>${extra}</div>
+    <h3>${esc(c.title)}</h3><p>${esc(c.desc)}</p>${act}</article>`;
+}
+function courseCard(c){
+  let act;
+  if(bought.has(c.id)) act = `<button class="b" data-open="${c.id}">কোর্সে ঢুকুন</button>`;
+  else if(pending.has(c.id)) act = `<button class="b off" disabled>যাচাই চলছে</button>`;
+  else act = `<button class="b gold" data-buy="${c.id}">ভর্তি হন ৳${esc(c.price)}</button>`;
+  const fl = c.kind === "freelancing";
+  const tags = (c.featured ? `<span class="tag best">সেরা কোর্স</span>` : "") + `<span class="tag paid">কোর্স</span>` +
+    (fl ? (c.skill ? `<span class="tag">${esc(NAMES[c.skill] || c.skill)}</span>` : "") : `<span class="tag">ক্লাস ${esc(c.classNo)}</span><span class="tag">${c.allSubjects ? "সব বিষয়" : esc((c.subjects || []).join(", "))}</span>`);
+  return `<article class="card ${c.featured ? "feat" : ""}">${c.coverImg ? `<img class="cover" src="${esc(safe(c.coverImg))}" alt="">` : ""}
+    <div class="tags">${tags}</div><h3>${esc(c.name)}</h3><p>${esc(c.desc)}</p>
+    ${c.routine || c.routineImg ? `<details><summary>রুটিন দেখুন</summary>${c.routine ? `<pre>${esc(c.routine)}</pre>` : ""}${c.routineImg ? `<img class="cover" src="${esc(safe(c.routineImg))}" alt="রুটিন">` : ""}</details>` : ""}
+    ${act}</article>`;
+}
 function render(){
-  renderCourses();
+  const g = id => $(id) ? $(id).value : "";
   const q = $("q").value.trim().toLowerCase();
-  const sel = {}; keys.forEach(k => sel[k] = $("f_"+k).value);
-  const list = all.filter(c =>
-    keys.every(k => !sel[k] || c[k] === sel[k]) &&
-    (!q || (c.title + " " + (c.desc || "")).toLowerCase().includes(q)));
-  $("count").textContent = list.length + "টি পাওয়া গেছে";
-  $("cards").innerHTML = list.length ? list.map(c => {
-    const paid = c.access === "paid";
-    let act;
-    if(!paid) act = `<a class="b" href="${esc(safe(c.fileUrl))}" target="_blank" rel="noopener">খুলুন</a>`;
-    else if(bought.has(c.id)) act = `<button class="b" data-open="${c.id}">খুলুন</button>`;
-    else if(pending.has(c.id)) act = `<button class="b off" disabled>যাচাই চলছে</button>`;
-    else act = `<button class="b gold" data-buy="${c.id}">কিনুন ৳${esc(c.price)}</button>`;
-    return `<article class="card">
-      <div class="tags"><span class="tag ${paid?"paid":""}">${paid?"পেইড":"ফ্রি"}</span><span class="tag">ক্লাস ${esc(c.classNo)}</span><span class="tag">${esc(c.subject)}</span>
-      <span class="tag">${L[c.type]||""}</span>${c.format!=="none"?`<span class="tag">${L[c.format]||""}</span>`:""}<span class="tag">${L[c.purpose]||""}</span></div>
-      <h3>${esc(c.title)}</h3><p>${esc(c.desc)}</p>${act}</article>`;
-  }).join("") : `<p class="empty">এই ফিল্টারে কিছু পাওয়া যায়নি। অন্য ক্লাস বা বিষয় বেছে দেখুন।</p>`;
+  let html = "", n = 0;
+  if(sec === "courses" || sec === "freelancing"){
+    const cls = g("f_cls"), sub = g("f_sub"), skill = g("f_skill");
+    const list = courses.filter(c => (sec === "freelancing") === (c.kind === "freelancing") &&
+      (!cls || c.classNo === cls) && (!sub || c.allSubjects || (c.subjects || []).includes(sub)) && (!skill || c.skill === skill) &&
+      (!q || ((c.name || "") + " " + (c.desc || "")).toLowerCase().includes(q)));
+    list.sort((a,b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
+    n = list.length; html = list.map(courseCard).join("");
+  }else{
+    const cls = g("f_cls"), sub = g("f_sub"), acc = g("f_acc");
+    const list = all.filter(c => secOf(c) === sec && (!cls || c.classNo === cls) && (!sub || c.subject === sub) && (!acc || c.access === acc) &&
+      EXTRA[sec].every(k => !g("f_" + k) || c[k] === g("f_" + k)) &&
+      (!q || ((c.title || "") + " " + (c.desc || "")).toLowerCase().includes(q)));
+    n = list.length; html = list.map(contentCard).join("");
+  }
+  $("count").textContent = n + "টি পাওয়া গেছে";
+  $("cards").innerHTML = html || `<p class="empty">এখানে এখনো কিছু যোগ হয়নি, অথবা এই ফিল্টারে মেলেনি। অন্য ক্লাস বা বিষয় বেছে দেখুন, শিগগিরই আরও আসছে।</p>`;
 }
-// ---------- কোর্স কার্ড ----------
-function renderCourses(){
-  const k = $("f_classNo").value, s = $("f_subject").value;
-  const list = courses.filter(c => (!k || c.classNo === k) && (!s || c.allSubjects || (c.subjects || []).includes(s)));
-  $("courses").innerHTML = list.length ? `<h2 class="sec">কোর্স</h2><div class="grid">` + list.map(c => {
-    let act;
-    if(bought.has(c.id)) act = `<button class="b" data-open="${c.id}">কোর্সে ঢুকুন</button>`;
-    else if(pending.has(c.id)) act = `<button class="b off" disabled>যাচাই চলছে</button>`;
-    else act = `<button class="b gold" data-buy="${c.id}">ভর্তি হন ৳${esc(c.price)}</button>`;
-    return `<article class="card">${c.coverImg ? `<img class="cover" src="${esc(safe(c.coverImg))}" alt="">` : ""}
-      <div class="tags"><span class="tag paid">কোর্স</span><span class="tag">ক্লাস ${esc(c.classNo)}</span><span class="tag">${c.allSubjects ? "সব বিষয়" : esc((c.subjects || []).join(", "))}</span></div>
-      <h3>${esc(c.name)}</h3><p>${esc(c.desc)}</p>
-      ${c.routine || c.routineImg ? `<details><summary>রুটিন দেখুন</summary>${c.routine ? `<pre>${esc(c.routine)}</pre>` : ""}${c.routineImg ? `<img class="cover" src="${esc(safe(c.routineImg))}" alt="রুটিন">` : ""}</details>` : ""}
-      ${act}</article>`;
-  }).join("") + `</div>` : "";
+// ---------- ফ্রি ফাইলের আগে সত্যিকারের কাউন্টডাউন ----------
+const gateSec = () => { const g = cfg.gateSeconds; return (g === undefined || g === "") ? 10 : (Number(g) || 0); };
+let gateTimer = null;
+function openGate(id){
+  const c = all.find(x => x.id === id); if(!c) return;
+  const secs = gateSec(); clearInterval(gateTimer);
+  if(secs <= 0){ window.open(safe(c.fileUrl), "_blank", "noopener"); return; }
+  $("gTitle").textContent = c.title; $("gBtn").hidden = true; $("gBtn").href = safe(c.fileUrl); $("gWait").hidden = false;
+  let left = secs; $("gNum").textContent = left; $("gBar").style.width = "0%"; $("gate").hidden = false;
+  $("gate").scrollIntoView({behavior:"smooth", block:"center"});
+  gateTimer = setInterval(() => {
+    left--; $("gNum").textContent = Math.max(left, 0); $("gBar").style.width = ((secs - left) / secs * 100) + "%";
+    if(left <= 0){ clearInterval(gateTimer); $("gWait").hidden = true; $("gBtn").hidden = false; }
+  }, 1000);
 }
+$("gClose").onclick = () => { clearInterval(gateTimer); $("gate").hidden = true; };
+
 function clickHandler(e){
+  const gt = e.target.dataset.gate; if(gt){ openGate(gt); return; }
   const b = e.target.dataset.buy, o = e.target.dataset.open;
   if(b){
     const c = all.find(x => x.id === b) || courses.find(x => x.id === b);
@@ -90,7 +137,6 @@ function clickHandler(e){
   if(o) openPaid(o);
 }
 $("cards").onclick = clickHandler;
-$("courses").onclick = clickHandler;
 async function openPaid(id){
   const w = window.open("", "_blank");
   try{
@@ -166,10 +212,11 @@ function showAd(slot, a){
   if(a.code){
     // বিজ্ঞাপনের কোড আলাদা সুরক্ষিত ফ্রেমে চলে, যাতে সাইটের পেজ বা ইউজারের লগইনে হাত দিতে না পারে
     const f = document.createElement("iframe");
-    f.setAttribute("sandbox","allow-scripts allow-popups allow-popups-to-escape-sandbox");
+    // পরীক্ষা: ঠিকানার শেষে ?adtest=2 দিলে সুরক্ষা-বেড়া (sandbox) ছাড়া ফ্রেম চলে, তাতে বিজ্ঞাপন আসে কি না দেখার জন্য
+    if(!/[?&]adtest=2/.test(location.search)) f.setAttribute("sandbox","allow-scripts allow-popups allow-popups-to-escape-sandbox");
     f.setAttribute("scrolling","no");
     f.style.cssText = "width:100%;border:0;display:block;height:" + (Number(a.height) || 260) + "px";
-    const test = /[?&]adtest=1/.test(location.search);   // পরীক্ষার মোড: সাইটের ঠিকানার শেষে ?adtest=1 দিলে ফ্রেম লাল ডটেড দাগে দেখা যায়
+    const test = /[?&]adtest=[12]/.test(location.search);   // পরীক্ষার মোড: সাইটের ঠিকানার শেষে ?adtest=1 দিলে ফ্রেম লাল ডটেড দাগে দেখা যায়
     if(test) f.style.outline = "2px dashed red";
     f.srcdoc = '<!DOCTYPE html><html><body style="margin:0;text-align:center">' + (test ? '<div style="font:12px sans-serif;color:#b00;text-align:left">[adtest] ' + slot + '</div>' : '') + a.code + '</body></html>';
     box.appendChild(f);
@@ -187,6 +234,8 @@ function applySettings(){
 
 // ---------- শুরু ----------
 (async () => {
+  const h = location.hash.slice(1); if(SECTIONS.some(([k]) => k === h)) sec = h;
+  buildNav(); buildFilters();
   try{ const s = await getDoc(doc(db,"settings","site")); if(s.exists()){ cfg = s.data(); applySettings(); } }catch(e){}
   try{ const a = await getDocs(collection(db,"ads")); a.forEach(d => showAd(d.id, d.data())); }catch(e){}
   try{
